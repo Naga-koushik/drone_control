@@ -163,7 +163,9 @@ class MockDroneConnection(
             return Result.failure(IllegalStateException("Not connected"))
         }
         currentMode = FlightMode.HOLD
-        targetAltitude = currentRelAlt
+        // Like ArduCopter LOITER: centred sticks hold position and height, but the pilot can
+        // still climb, descend and move. (Pinning a target altitude here froze the climb button.)
+        targetAltitude = null
         isRtlReturning = false
         manualRollInput = 0f
         manualPitchInput = 0f
@@ -290,12 +292,19 @@ class MockDroneConnection(
 
         // 3. Horizontal motion simulation
         if (isRtlReturning && currentMode == FlightMode.RTL) {
-            // Navigate towards home
+            // Like ArduCopter RTL: 1) climb to the return altitude, 2) fly home, 3) land.
             val dLat = homeLat - currentLat
             val dLon = homeLon - currentLon
             val dist = calculateDistanceMeters(currentLat, currentLon, homeLat, homeLon)
+            val rtlAlt = targetAltitude ?: currentRelAlt
+            val atReturnAltitude = kotlin.math.abs(rtlAlt - currentRelAlt) <= 0.5f
 
-            if (dist > 2.0) {
+            if (!atReturnAltitude) {
+                // Still climbing: hover horizontally
+                currentGroundSpeed = 0.0f
+                currentPitch += (0.0f - currentPitch) * (dt * 8.0f)
+                currentRoll += (0.0f - currentRoll) * (dt * 8.0f)
+            } else if (dist > 2.0) {
                 val bearing = atan2(dLon, dLat)
                 val targetSpeed = 4.0f // 4 m/s safe RTL transit speed
                 currentGroundSpeed = targetSpeed

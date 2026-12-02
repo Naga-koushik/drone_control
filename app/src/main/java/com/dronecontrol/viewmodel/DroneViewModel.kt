@@ -141,7 +141,12 @@ class DroneViewModel(
     fun confirmArm() {
         _uiState.update { it.copy(isArmConfirmDialogOpen = false) }
         viewModelScope.launch {
-            repository.arm().reportFailure()
+            repository.arm()
+                .onSuccess {
+                    // Arming only spins the motors at idle; the drone stays on the ground.
+                    showMessage("Armed. Hold the climb button (left pad, up) to lift off, or tap Takeoff.")
+                }
+                .reportFailure()
         }
     }
 

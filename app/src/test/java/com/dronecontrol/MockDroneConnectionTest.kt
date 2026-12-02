@@ -104,4 +104,48 @@ class MockDroneConnectionTest {
         )
         assertTrue(controlResult.isSuccess)
     }
+
+    // ---- Altitude behaviour (matches ArduCopter: centred throttle = hold height) ----
+
+    @Test
+    fun climbButtonRaisesAltitudeAfterArming() = runTest {
+        val connection = newConnection()
+        connection.connect()
+        connection.arm()
+        connection.sendManualControl(roll = 0f, pitch = 0f, yaw = 0f, throttle = 0.35f)
+        advanceTimeBy(3_000)
+        assertTrue("altitude should rise while climb is held", connection.telemetry().first().relativeAltitude > 0.5f)
+
+        // Releasing the button holds height
+        connection.sendManualControl(0f, 0f, 0f, 0f)
+        advanceTimeBy(1_000)
+        val held = connection.telemetry().first().relativeAltitude
+        advanceTimeBy(2_000)
+        assertEquals(held, connection.telemetry().first().relativeAltitude, 0.15f)
+    }
+
+    @Test
+    fun climbStillWorksAfterPressingHold() = runTest {
+        val connection = newConnection()
+        connection.connect()
+        connection.arm()
+        connection.hold()
+        connection.sendManualControl(0f, 0f, 0f, 0.35f)
+        advanceTimeBy(3_000)
+        val t = connection.telemetry().first()
+        assertEquals(FlightMode.HOLD, t.flightMode)
+        assertTrue("climb must work in HOLD", t.relativeAltitude > 0.5f)
+    }
+
+    @Test
+    fun returnHomeFromGroundClimbsBeforeLanding() = runTest {
+        val connection = newConnection()
+        connection.connect()
+        connection.arm()
+        connection.returnToLaunch()
+        advanceTimeBy(3_000)
+        val t = connection.telemetry().first()
+        assertEquals(FlightMode.RTL, t.flightMode)
+        assertTrue("RTL climbs to its safe altitude first", t.relativeAltitude > 2f)
+    }
 }
