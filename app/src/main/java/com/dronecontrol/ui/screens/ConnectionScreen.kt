@@ -219,7 +219,7 @@ fun ConnectionScreen(
                             value = uiState.bluetoothAddress,
                             onValueChange = { viewModel.updateBluetoothAddress(it) },
                             label = { Text("Target Bluetooth Device / MAC") },
-                            placeholder = { Text("ESP32-MAVLINK-BRIDGE") },
+                            placeholder = { Text("DroneControl-ESP32") },
                             singleLine = true,
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = colors.primary,
@@ -255,7 +255,7 @@ fun ConnectionScreen(
                 Spacer(modifier = Modifier.height(14.dp))
 
                 // Connect / Disconnect Action Button
-                val isConnected = uiState.connectionState.isConnected
+                val isConnected = uiState.connectionState != ConnectionState.DISCONNECTED
                 Button(
                     onClick = { viewModel.toggleConnect() },
                     colors = ButtonDefaults.buttonColors(
@@ -274,7 +274,7 @@ fun ConnectionScreen(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = if (isConnected) "DISCONNECT LINK" else "CONNECT LINK",
+                        text = uiState.connectionState.linkButtonLabel,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                         fontFamily = FontFamily.Monospace,

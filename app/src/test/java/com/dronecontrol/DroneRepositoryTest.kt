@@ -10,39 +10,36 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DroneRepositoryTest {
 
-    private lateinit var testScope: TestScope
-    private lateinit var repository: DroneRepository
-
-    @Before
-    fun setUp() {
-        testScope = TestScope()
-        repository = DroneRepository(scope = testScope)
-    }
+    // Repository flows and the simulator never complete: run them in backgroundScope.
+    private fun TestScope.newRepository() = DroneRepository(scope = backgroundScope)
 
     @Test
-    fun testRepositoryInitializesInSimulationMode() = testScope.runTest {
+    fun testRepositoryInitializesInSimulationMode() = runTest {
+        val repository = newRepository()
         assertTrue(repository.isSimulation.value)
         assertEquals(ConnectionType.SIMULATOR, repository.activeConnectionType.value)
     }
 
     @Test
-    fun testConnectAndTelemetryStream() = testScope.runTest {
+    fun testConnectAndTelemetryStream() = runTest {
+        val repository = newRepository()
         val connectResult = repository.connect()
         assertTrue(connectResult.isSuccess)
-        assertEquals(ConnectionState.CONNECTED, repository.connectionState.value)
+        // connectionState is derived through stateIn; wait for it to catch up
+        assertEquals(ConnectionState.CONNECTED, repository.connectionState.first { it == ConnectionState.CONNECTED })
 
         val telemetry = repository.telemetry.first()
         assertTrue(telemetry.batteryPercentage > 0)
     }
 
     @Test
-    fun testSwitchConnectionToWifi() = testScope.runTest {
+    fun testSwitchConnectionToWifi() = runTest {
+        val repository = newRepository()
         repository.switchConnection(
             type = ConnectionType.WIFI,
             ipAddress = "192.168.4.1",
@@ -53,9 +50,20 @@ class DroneRepositoryTest {
     }
 
     @Test
-    fun testFlightModeDispatch() = testScope.runTest {
+    fun testFlightModeDispatch() = runTest {
+        val repository = newRepository()
         repository.connect()
         val modeResult = repository.setFlightMode(FlightMode.ALT_HOLD)
         assertTrue(modeResult.isSuccess)
+    }
+
+    @Test
+    fun testBluetoothWithoutAndroidContextFailsCleanly() = runTest {
+        val repository = newRepository()
+        repository.switchConnection(type = ConnectionType.BLUETOOTH, bluetoothAddress = "DroneControl-ESP32")
+        org.junit.Assert.assertFalse(repository.isSimulation.value)
+        val result = repository.connect()
+        assertTrue(result.isFailure)
+        assertEquals(ConnectionState.DISCONNECTED, repository.connectionState.value)
     }
 }

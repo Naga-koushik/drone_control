@@ -56,6 +56,14 @@ class MockTransport(
         return Result.success(Unit)
     }
 
+    override suspend fun send(data: ByteArray): Result<Unit> {
+        if (_connectionState.value != ConnectionState.CONNECTED) {
+            return Result.failure(IllegalStateException("Transport is not connected"))
+        }
+        _incoming.emit("[TX] ${data.size} bytes")
+        return Result.success(Unit)
+    }
+
     override fun incomingMessages(): Flow<String> = _incoming.asSharedFlow()
 
     private fun startMockHeartbeats() {

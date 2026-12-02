@@ -102,7 +102,7 @@ fun TelemetryScreen(
                 ) {
                     Text("Battery State of Charge", fontSize = 12.sp, color = colors.textSecondary)
                     Text(
-                        "${telemetry.batteryPercentage}%",
+                        Formatters.formatBattery(telemetry.batteryPercentage),
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                         fontFamily = FontFamily.Monospace,
@@ -122,8 +122,7 @@ fun TelemetryScreen(
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 TelemetryDataRow("Main Bus Voltage", Formatters.formatVoltage(telemetry.batteryVoltage))
-                TelemetryDataRow("Estimated Current Draw", if (telemetry.isArmed) "14.2 A" else "0.8 A")
-                TelemetryDataRow("Estimated Flight Time Remaining", "${(telemetry.batteryPercentage * 0.22).toInt()} min")
+                TelemetryDataRow("Current Draw", if (telemetry.batteryCurrent < 0f) "--" else String.format(java.util.Locale.US, "%.1f A", telemetry.batteryCurrent))
             }
         }
 
@@ -173,7 +172,7 @@ fun TelemetryScreen(
             TelemetryDataRow("Link Transport State", uiState.connectionState.name)
             val timeString = SimpleDateFormat("HH:mm:ss.SSS", Locale.US).format(Date(telemetry.timestamp))
             TelemetryDataRow("Last Frame Timestamp", timeString)
-            TelemetryDataRow("Stream Cadence", "10 Hz")
+            TelemetryDataRow("Stream Cadence", if (uiState.isSimulation) "10 Hz (simulated)" else "Attitude 10 Hz / Position 5 Hz")
         }
     }
 }

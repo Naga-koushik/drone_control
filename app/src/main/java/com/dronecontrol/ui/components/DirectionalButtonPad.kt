@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -174,6 +175,7 @@ fun BorderlessPadButton(
 ) {
     val colors = GcsTheme.colors
     var isPressed by remember { mutableStateOf(false) }
+    val currentOnStateChanged by rememberUpdatedState(onStateChanged)
 
     val defaultBg = if (colors.isDark) Color(0xFF1E2738) else Color(0xFFF1F5F9)
     val activeBg = color.copy(alpha = if (colors.isDark) 0.40f else 0.25f)
@@ -188,10 +190,15 @@ fun BorderlessPadButton(
                 detectTapGestures(
                     onPress = {
                         isPressed = true
-                        onStateChanged(true)
-                        tryAwaitRelease()
-                        isPressed = false
-                        onStateChanged(false)
+                        currentOnStateChanged(true)
+                        try {
+                            tryAwaitRelease()
+                        } finally {
+                            // Always release, even if the gesture is cancelled or the button
+                            // leaves the screen while held: a stuck input would keep the drone moving.
+                            isPressed = false
+                            currentOnStateChanged(false)
+                        }
                     }
                 )
             }

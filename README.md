@@ -165,6 +165,13 @@ The `MockDroneConnection` runs a background coroutine at 10Hz generating realist
 
 ---
 
+## 🚁 Flying a real drone (ESP32 + ArduPilot)
+
+The **Wi-Fi** (UDP) and **Bluetooth Classic** (SPP) links speak real MAVLink 2 to an ESP32 bridge wired to an ArduCopter flight controller.
+Firmware, wiring, flight-controller parameters and a first-flight checklist: **[esp32_bridge/README.md](esp32_bridge/README.md)**.
+
+---
+
 ## 🛠 Building & Running in Android Studio
 
 1. **Open in Android Studio**:

@@ -10,7 +10,8 @@ object Formatters {
 
     fun formatVoltage(volts: Float): String = String.format(Locale.US, "%.1f V", volts)
 
-    fun formatBattery(pct: Int): String = "$pct%"
+    /** Negative = unknown (flight controller reports no remaining capacity). */
+    fun formatBattery(pct: Int): String = if (pct < 0) "--%" else "$pct%"
 
     fun formatHeading(degrees: Float): String = String.format(Locale.US, "%03d°", degrees.toInt() % 360)
 

@@ -69,7 +69,7 @@ fun FlightCockpitScreen(
 ) {
     val telemetry = uiState.telemetry
     val colors = GcsTheme.colors
-    val isConnected = uiState.connectionState.isConnected
+    val isConnected = uiState.connectionState.canSendCommands
 
     Box(
         modifier = modifier
@@ -137,7 +137,7 @@ fun FlightCockpitScreen(
                     )
                     StatusPill(
                         label = "BATT",
-                        value = "${telemetry.batteryPercentage}%",
+                        value = Formatters.formatBattery(telemetry.batteryPercentage),
                         accentColor = if (telemetry.batteryPercentage > 20) colors.success else colors.error
                     )
                     if (uiState.isSimulation) {

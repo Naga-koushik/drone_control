@@ -12,25 +12,18 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MockDroneConnectionTest {
 
-    private lateinit var testScope: TestScope
-    private lateinit var mockTransport: MockTransport
-    private lateinit var connection: MockDroneConnection
-
-    @Before
-    fun setUp() {
-        testScope = TestScope()
-        mockTransport = MockTransport(scope = testScope)
-        connection = MockDroneConnection(transport = mockTransport, scope = testScope)
-    }
+    // The simulator runs endless loops, so it must live in backgroundScope (cancelled after each test).
+    private fun TestScope.newConnection() =
+        MockDroneConnection(transport = MockTransport(scope = backgroundScope), scope = backgroundScope)
 
     @Test
-    fun testInitialStateIsDisconnectedAndDisarmed() = testScope.runTest {
+    fun testInitialStateIsDisconnectedAndDisarmed() = runTest {
+        val connection = newConnection()
         assertEquals(ConnectionState.DISCONNECTED, connection.connectionState.value)
         val initialTelemetry = connection.telemetry().first()
         assertFalse(initialTelemetry.isArmed)
@@ -38,14 +31,16 @@ class MockDroneConnectionTest {
     }
 
     @Test
-    fun testConnectChangesStateToConnected() = testScope.runTest {
+    fun testConnectChangesStateToConnected() = runTest {
+        val connection = newConnection()
         val result = connection.connect()
         assertTrue(result.isSuccess)
         assertEquals(ConnectionState.CONNECTED, connection.connectionState.value)
     }
 
     @Test
-    fun testArmAndDisarmCommands() = testScope.runTest {
+    fun testArmAndDisarmCommands() = runTest {
+        val connection = newConnection()
         connection.connect()
 
         val armResult = connection.arm()
@@ -60,7 +55,8 @@ class MockDroneConnectionTest {
     }
 
     @Test
-    fun testTakeoffEngagesGuidedModeAndArms() = testScope.runTest {
+    fun testTakeoffEngagesGuidedModeAndArms() = runTest {
+        val connection = newConnection()
         connection.connect()
         val takeoffResult = connection.takeoff(15.0)
         assertTrue(takeoffResult.isSuccess)
@@ -71,7 +67,8 @@ class MockDroneConnectionTest {
     }
 
     @Test
-    fun testLandCommand() = testScope.runTest {
+    fun testLandCommand() = runTest {
+        val connection = newConnection()
         connection.connect()
         connection.arm()
         val landResult = connection.land()
@@ -82,7 +79,8 @@ class MockDroneConnectionTest {
     }
 
     @Test
-    fun testReturnToLaunchCommand() = testScope.runTest {
+    fun testReturnToLaunchCommand() = runTest {
+        val connection = newConnection()
         connection.connect()
         connection.arm()
         val rtlResult = connection.returnToLaunch()
@@ -93,7 +91,8 @@ class MockDroneConnectionTest {
     }
 
     @Test
-    fun testManualControlInputs() = testScope.runTest {
+    fun testManualControlInputs() = runTest {
+        val connection = newConnection()
         connection.connect()
         connection.arm()
 

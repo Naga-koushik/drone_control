@@ -5,6 +5,7 @@ import com.dronecontrol.data.FlightMode
 import com.dronecontrol.data.Telemetry
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.emptyFlow
 
 /**
  * Primary abstraction interface for controlling a drone.
@@ -90,4 +91,14 @@ interface DroneConnection {
      * Continuous reactive stream of drone telemetry.
      */
     fun telemetry(): Flow<Telemetry>
+
+    /**
+     * Diagnostic lines for the connection console.
+     */
+    fun logs(): Flow<String> = emptyFlow()
+
+    /**
+     * Important messages the pilot must see (pre-arm failures, link loss, rejected commands).
+     */
+    fun alerts(): Flow<String> = emptyFlow()
 }

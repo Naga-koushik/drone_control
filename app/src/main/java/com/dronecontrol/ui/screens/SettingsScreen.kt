@@ -55,8 +55,6 @@ fun SettingsScreen(
     modifier: Modifier = Modifier
 ) {
     val colors = GcsTheme.colors
-    var autoCenterControls by remember { mutableStateOf(true) }
-    var metricUnits by remember { mutableStateOf(true) }
 
     Column(
         modifier = modifier
@@ -244,11 +242,21 @@ fun SettingsScreen(
                     )
                 }
                 Spacer(modifier = Modifier.height(10.dp))
-                SettingsRow("Max Allowed Altitude (Ceiling)", "120.0 m (400 ft)")
-                SettingsRow("Default RTL Altitude", "15.0 m")
-                SettingsRow("Low Battery Warning", "20%")
-                SettingsRow("Critical Battery RTL", "10%")
-                SettingsRow("GPS Satellite Threshold", "8 Satellites (3D Fix)")
+                // Only list what the app really enforces. Real failsafes live on the flight controller.
+                SettingsRow("Takeoff Altitude Range", "2 - 50 m")
+                SettingsRow("Link Lost Warning", "No telemetry for 3 s")
+                SettingsRow("Stick Commands Sent In", "ALT HOLD / HOLD / POS HOLD")
+                SettingsRow("Arming In STABILIZE / ACRO", "Blocked by app")
+                SettingsRow("Disconnect While Armed", "Blocked by app")
+                SettingsRow("Low Battery Indicator", "Below 20% (display only)")
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "Battery, GPS and link-loss failsafes (RTL / LAND) are set on the flight controller: " +
+                        "FS_GCS_ENABLE, BATT_FS_LOW_ACT, BATT_LOW_VOLT. See esp32_bridge/README.md.",
+                    fontSize = 11.sp,
+                    color = colors.textMuted,
+                    lineHeight = 15.sp
+                )
             }
         }
 
@@ -281,45 +289,10 @@ fun SettingsScreen(
                 }
                 Spacer(modifier = Modifier.height(10.dp))
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text("Auto-Braking Hover", fontSize = 13.sp, color = colors.textPrimary)
-                        Text("Instantly stabilizes drone when button is released", fontSize = 11.sp, color = colors.textMuted)
-                    }
-                    Switch(
-                        checked = autoCenterControls,
-                        onCheckedChange = { autoCenterControls = it },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = colors.primary,
-                            checkedTrackColor = colors.primary.copy(alpha = 0.3f)
-                        )
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text("Metric Units", fontSize = 13.sp, color = colors.textPrimary)
-                        Text("Display meters and meters/sec instead of feet", fontSize = 11.sp, color = colors.textMuted)
-                    }
-                    Switch(
-                        checked = metricUnits,
-                        onCheckedChange = { metricUnits = it },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = colors.primary,
-                            checkedTrackColor = colors.primary.copy(alpha = 0.3f)
-                        )
-                    )
-                }
+                SettingsRow("Release Button", "Sticks centre = hover (always on)")
+                SettingsRow("Climb / Descend Rate", "Gentle (35% / 30% stick)")
+                SettingsRow("Move / Turn", "40% / 50% stick")
+                SettingsRow("Units", "Metric (m, m/s)")
             }
         }
 

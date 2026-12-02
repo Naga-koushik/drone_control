@@ -13,6 +13,6 @@ class DroneControlApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        repository = DroneRepository()
+        repository = DroneRepository(appContext = applicationContext)
     }
 }

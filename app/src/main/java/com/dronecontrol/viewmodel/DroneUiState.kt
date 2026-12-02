@@ -15,7 +15,7 @@ data class DroneUiState(
     val activeConnectionType: ConnectionType = ConnectionType.SIMULATOR,
     val ipAddress: String = "192.168.4.1",
     val portString: String = "14550",
-    val bluetoothAddress: String = "ESP32-MAVLINK-BRIDGE",
+    val bluetoothAddress: String = "DroneControl-ESP32",  // paired device name or MAC
     val consoleLogs: List<String> = emptyList(),
     val isArmConfirmDialogOpen: Boolean = false,
     val isTakeoffDialogOpen: Boolean = false,

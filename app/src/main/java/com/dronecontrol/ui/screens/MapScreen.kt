@@ -60,15 +60,17 @@ fun MapScreen(
 ) {
     val telemetry = uiState.telemetry
     val colors = GcsTheme.colors
-    val homeLat = 37.774929
-    val homeLon = -122.419416
+    // Home = takeoff point reported by the drone; until known, centre the map on the drone.
+    val homeLat = if (telemetry.hasHome) telemetry.homeLatitude else telemetry.latitude
+    val homeLon = if (telemetry.hasHome) telemetry.homeLongitude else telemetry.longitude
 
     var zoomLevel by remember { mutableFloatStateOf(1.0f) }
     val breadcrumbTrail = remember { mutableStateListOf<TrailPoint>() }
 
     // Record trail positions periodically
     LaunchedEffect(telemetry.latitude, telemetry.longitude) {
-        if (telemetry.isArmed && telemetry.relativeAltitude > 0.5f) {
+        val hasPosition = telemetry.latitude != 0.0 || telemetry.longitude != 0.0 // 0,0 = no GPS position yet
+        if (hasPosition && telemetry.isArmed && telemetry.relativeAltitude > 0.5f) {
             breadcrumbTrail.add(TrailPoint(telemetry.latitude, telemetry.longitude))
             if (breadcrumbTrail.size > 200) {
                 breadcrumbTrail.removeAt(0)

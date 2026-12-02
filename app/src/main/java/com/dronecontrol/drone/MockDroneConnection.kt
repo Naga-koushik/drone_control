@@ -129,6 +129,7 @@ class MockDroneConnection(
         targetAltitude = altitude.toFloat()
         isRtlReturning = false
         transport.send("MOCK_DRONE: TAKEOFF commanded to ${altitude}m")
+        _telemetryFlow.value = createTelemetrySnapshot()
         return Result.success(Unit)
     }
 
@@ -140,6 +141,7 @@ class MockDroneConnection(
         targetAltitude = 0.0f
         isRtlReturning = false
         transport.send("MOCK_DRONE: LAND commanded at current position")
+        _telemetryFlow.value = createTelemetrySnapshot()
         return Result.success(Unit)
     }
 
@@ -152,6 +154,7 @@ class MockDroneConnection(
         // Set safe RTL clearance altitude (at least 15m)
         targetAltitude = maxOf(currentRelAlt, 15.0f)
         transport.send("MOCK_DRONE: RTL commanded - Returning to launch coordinates")
+        _telemetryFlow.value = createTelemetrySnapshot()
         return Result.success(Unit)
     }
 
@@ -169,6 +172,7 @@ class MockDroneConnection(
         currentGroundSpeed = 0f
         currentVerticalSpeed = 0f
         transport.send("MOCK_DRONE: HOLD commanded - Loitering in place")
+        _telemetryFlow.value = createTelemetrySnapshot()
         return Result.success(Unit)
     }
 
@@ -205,6 +209,8 @@ class MockDroneConnection(
     }
 
     override fun telemetry(): Flow<Telemetry> = _telemetryFlow.asStateFlow()
+
+    override fun logs(): Flow<String> = transport.incomingMessages()
 
     private fun startSimulationLoop() {
         physicsJob?.cancel()
@@ -340,6 +346,7 @@ class MockDroneConnection(
         return Telemetry(
             batteryPercentage = batteryPct.toInt(),
             batteryVoltage = ((vLoaded * 10).toInt() / 10.0f),
+            batteryCurrent = if (isArmedState) 14.2f else 0.8f, // simulated load
             altitude = ((currentAlt * 10).toInt() / 10.0f),
             relativeAltitude = ((currentRelAlt * 10).toInt() / 10.0f),
             latitude = currentLat,
@@ -356,6 +363,9 @@ class MockDroneConnection(
             pitch = currentPitch,
             yaw = currentHeading,
             distanceToHome = distHome,
+            hasHome = true,
+            homeLatitude = homeLat,
+            homeLongitude = homeLon,
             timestamp = System.currentTimeMillis()
         )
     }

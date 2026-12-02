@@ -1,15 +1,15 @@
 package com.dronecontrol.data
 
+import android.content.Context
 import com.dronecontrol.drone.DroneConnection
+import com.dronecontrol.drone.MavlinkDroneConnection
 import com.dronecontrol.drone.MockDroneConnection
 import com.dronecontrol.transport.BluetoothTransport
 import com.dronecontrol.transport.MockTransport
-import com.dronecontrol.transport.Transport
 import com.dronecontrol.transport.WifiTransport
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -27,7 +27,9 @@ import kotlinx.coroutines.launch
  * and command dispatching.
  * Mediates between ViewModel and the active DroneConnection & Transport.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class DroneRepository(
+    private val appContext: Context? = null,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 ) {
 
@@ -38,29 +40,33 @@ class DroneRepository(
     val isSimulation: StateFlow<Boolean> = _isSimulation.asStateFlow()
 
     // Active connection instance
-    private var currentConnection: DroneConnection = MockDroneConnection()
+    private var currentConnection: DroneConnection = MockDroneConnection(MockTransport(scope), scope)
     private val _connectionNotifier = MutableStateFlow(currentConnection)
 
     // Log messages from the transport layer for the connection screen console
     private val _consoleLogs = MutableSharedFlow<String>(extraBufferCapacity = 128)
     val consoleLogs: Flow<String> = _consoleLogs.asSharedFlow()
 
-    private var transportSubscriptionJob: Job? = null
+    /** Messages the pilot must see (pre-arm failures, link loss, rejected commands). */
+    val alerts: Flow<String> = _connectionNotifier.flatMapLatest { it.alerts() }
 
-    @OptIn(ExperimentalCoroutinesApi::class)
     val connectionState: StateFlow<ConnectionState> = _connectionNotifier
         .flatMapLatest { it.connectionState }
         .stateIn(scope, SharingStarted.Eagerly, ConnectionState.DISCONNECTED)
 
-    @OptIn(ExperimentalCoroutinesApi::class)
     val telemetry: StateFlow<Telemetry> = _connectionNotifier
         .flatMapLatest { it.telemetry() }
         .stateIn(scope, SharingStarted.Eagerly, Telemetry())
 
     init {
-        // Start in Simulator mode
-        setupTransportLogCapture(currentConnection)
+        scope.launch {
+            _connectionNotifier.flatMapLatest { it.logs() }.collect { _consoleLogs.emit(it) }
+        }
     }
+
+    /** True when a real (non-simulated) drone is armed: link changes must be refused. */
+    val isRealDroneArmed: Boolean
+        get() = !currentConnection.isSimulation && telemetry.value.isArmed
 
     /**
      * Connects using the currently selected connection type.
@@ -85,6 +91,7 @@ class DroneRepository(
 
     /**
      * Switches the active connection type (Simulator, Wi-Fi ESP32, Bluetooth ESP32).
+     * Always closes the previous link first (including one that is still connecting).
      */
     suspend fun switchConnection(
         type: ConnectionType,
@@ -92,51 +99,26 @@ class DroneRepository(
         port: Int = 14550,
         bluetoothAddress: String = ""
     ) {
-        if (connectionState.value.isConnected) {
+        if (connectionState.value != ConnectionState.DISCONNECTED) {
             disconnect()
         }
 
         _activeConnectionType.value = type
 
-        when (type) {
-            ConnectionType.SIMULATOR -> {
-                val mockTransport = MockTransport(scope)
-                val mockConnection = MockDroneConnection(transport = mockTransport, scope = scope)
-                currentConnection = mockConnection
-                _isSimulation.value = true
-                setupTransportLogCapture(mockConnection)
-            }
-            ConnectionType.WIFI -> {
-                val wifiTransport = WifiTransport(ipAddress = ipAddress, port = port)
-                // For now, Wi-Fi transport is plugged into a DroneConnection placeholder
-                // (which simulates communication handshake while waiting for ESP32 hardware)
-                val wifiConnection = MockDroneConnection(transport = wifiTransport, scope = scope)
-                currentConnection = wifiConnection
-                _isSimulation.value = false
-                setupTransportLogCapture(wifiConnection)
-            }
-            ConnectionType.BLUETOOTH -> {
-                val btTransport = BluetoothTransport(targetDeviceAddress = bluetoothAddress)
-                val btConnection = MockDroneConnection(transport = btTransport, scope = scope)
-                currentConnection = btConnection
-                _isSimulation.value = false
-                setupTransportLogCapture(btConnection)
-            }
+        currentConnection = when (type) {
+            ConnectionType.SIMULATOR -> MockDroneConnection(transport = MockTransport(scope), scope = scope)
+            ConnectionType.WIFI -> MavlinkDroneConnection(
+                transport = WifiTransport(context = appContext, ipAddress = ipAddress, port = port, scope = scope),
+                scope = scope
+            )
+            ConnectionType.BLUETOOTH -> MavlinkDroneConnection(
+                transport = BluetoothTransport(context = appContext, targetDevice = bluetoothAddress, scope = scope),
+                scope = scope
+            )
         }
-
+        _isSimulation.value = currentConnection.isSimulation
         _connectionNotifier.value = currentConnection
         _consoleLogs.emit("[CONFIG] Switched connection mode to ${type.title}")
-    }
-
-    private fun setupTransportLogCapture(connection: DroneConnection) {
-        transportSubscriptionJob?.cancel()
-        if (connection is MockDroneConnection) {
-            transportSubscriptionJob = scope.launch {
-                connection.transport.incomingMessages().collect { msg ->
-                    _consoleLogs.emit(msg)
-                }
-            }
-        }
     }
 
     suspend fun arm(): Result<Unit> = currentConnection.arm()

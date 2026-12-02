@@ -2,6 +2,7 @@ package com.dronecontrol.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.dronecontrol.data.ConnectionState
 import com.dronecontrol.data.ConnectionType
 import com.dronecontrol.data.DroneRepository
 import com.dronecontrol.data.FlightMode
@@ -43,6 +44,11 @@ class DroneViewModel(
             }
         }
 
+        // Flight controller alerts (pre-arm failures, link loss, ...) -> snackbar
+        viewModelScope.launch {
+            repository.alerts.collect { message -> showMessage(message) }
+        }
+
         // Collect transport logs
         viewModelScope.launch {
             repository.consoleLogs.collect { logLine ->
@@ -56,20 +62,50 @@ class DroneViewModel(
 
     fun toggleConnect() {
         viewModelScope.launch {
-            if (_uiState.value.connectionState.isConnected) {
-                repository.disconnect()
+            val state = _uiState.value
+            if (state.connectionState == ConnectionState.DISCONNECTED) {
+                if (state.activeConnectionType != ConnectionType.SIMULATOR) {
+                    // Rebuild the link so the latest IP / port typed by the user is used
+                    val port = state.portString.trim().toIntOrNull()
+                    if (port == null || port !in 1..65535) {
+                        showMessage("Invalid port \"${state.portString}\"")
+                        return@launch
+                    }
+                    if (state.activeConnectionType == ConnectionType.WIFI && state.ipAddress.isBlank()) {
+                        showMessage("Enter the ESP32 IP address (default 192.168.4.1)")
+                        return@launch
+                    }
+                    repository.switchConnection(
+                        type = state.activeConnectionType,
+                        ipAddress = state.ipAddress.trim(),
+                        port = port,
+                        bluetoothAddress = state.bluetoothAddress
+                    )
+                }
+                repository.connect().onFailure { showMessage(it.message ?: "Connection failed") }
             } else {
-                repository.connect()
+                if (state.connectionState.isConnected && repository.isRealDroneArmed) {
+                    showMessage("Drone is armed. LAND and DISARM before disconnecting.")
+                    return@launch
+                }
+                neutralizeSticks()
+                repository.disconnect()
             }
         }
     }
 
     fun setConnectionType(type: ConnectionType) {
         viewModelScope.launch {
-            val port = _uiState.value.portString.toIntOrNull() ?: 14550
+            if (type == _uiState.value.activeConnectionType) return@launch
+            if (repository.isRealDroneArmed) {
+                showMessage("Drone is armed. LAND and DISARM before changing the link.")
+                return@launch
+            }
+            neutralizeSticks()
+            val port = _uiState.value.portString.trim().toIntOrNull() ?: 14550
             repository.switchConnection(
                 type = type,
-                ipAddress = _uiState.value.ipAddress,
+                ipAddress = _uiState.value.ipAddress.trim(),
                 port = port,
                 bluetoothAddress = _uiState.value.bluetoothAddress
             )
@@ -97,7 +133,7 @@ class DroneViewModel(
         } else {
             // Immediate disarm
             viewModelScope.launch {
-                repository.disarm()
+                repository.disarm().reportFailure()
             }
         }
     }
@@ -105,7 +141,7 @@ class DroneViewModel(
     fun confirmArm() {
         _uiState.update { it.copy(isArmConfirmDialogOpen = false) }
         viewModelScope.launch {
-            repository.arm()
+            repository.arm().reportFailure()
         }
     }
 
@@ -124,25 +160,25 @@ class DroneViewModel(
     fun confirmTakeoff(altitude: Double) {
         _uiState.update { it.copy(isTakeoffDialogOpen = false, targetTakeoffAlt = altitude) }
         viewModelScope.launch {
-            repository.takeoff(altitude)
+            repository.takeoff(altitude).reportFailure()
         }
     }
 
     fun land() {
         viewModelScope.launch {
-            repository.land()
+            repository.land().reportFailure()
         }
     }
 
     fun returnToLaunch() {
         viewModelScope.launch {
-            repository.returnToLaunch()
+            repository.returnToLaunch().reportFailure()
         }
     }
 
     fun hold() {
         viewModelScope.launch {
-            repository.hold()
+            repository.hold().reportFailure()
         }
     }
 
@@ -157,7 +193,7 @@ class DroneViewModel(
     fun selectFlightMode(mode: FlightMode) {
         _uiState.update { it.copy(isModeSelectorOpen = false) }
         viewModelScope.launch {
-            repository.setFlightMode(mode)
+            repository.setFlightMode(mode).reportFailure()
         }
     }
 
@@ -221,6 +257,15 @@ class DroneViewModel(
     }
 
     fun emergencyBrake() {
+        neutralizeSticks()
+        hold()
+    }
+
+    /**
+     * Centre all sticks. Called whenever control could be lost mid-press
+     * (cockpit closed, app sent to background, link changed).
+     */
+    fun neutralizeSticks() {
         _uiState.update {
             it.copy(
                 leftStickX = 0f,
@@ -230,7 +275,6 @@ class DroneViewModel(
             )
         }
         dispatchJoystickInputs()
-        hold()
     }
 
     private fun dispatchJoystickInputs() {
@@ -254,10 +298,23 @@ class DroneViewModel(
     }
 
     fun closeCockpit() {
+        neutralizeSticks()
         _uiState.update { it.copy(isCockpitOpen = false) }
     }
 
     fun clearSnackbar() {
         _uiState.update { it.copy(snackbarMessage = null) }
+    }
+
+    fun onBluetoothPermissionDenied() {
+        showMessage("Bluetooth needs the 'Nearby devices' permission. Allow it in Android settings, or use Wi-Fi.")
+    }
+
+        private fun showMessage(message: String) {
+        _uiState.update { it.copy(snackbarMessage = message) }
+    }
+
+    private fun Result<Unit>.reportFailure() {
+        onFailure { showMessage(it.message ?: "Command failed") }
     }
 }

@@ -3,6 +3,7 @@ package com.dronecontrol.transport
 import com.dronecontrol.data.ConnectionState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.emptyFlow
 
 /**
  * Low-level bidirectional transport abstraction.
@@ -23,17 +24,22 @@ interface Transport {
     suspend fun disconnect()
 
     /**
-     * Transmits raw string or formatted packet through the transport.
+     * Transmits raw bytes (e.g. MAVLink frames) through the transport.
      */
-    suspend fun send(message: String): Result<Unit>
+    suspend fun send(data: ByteArray): Result<Unit>
 
     /**
-     * Transmits raw bytes through the transport.
+     * Transmits a diagnostic text line. Only meaningful for the simulator transport.
      */
-    suspend fun send(data: ByteArray): Result<Unit> = send(String(data))
+    suspend fun send(message: String): Result<Unit> = send(message.toByteArray(Charsets.US_ASCII))
 
     /**
-     * Stream of raw incoming string/packet data from the transport medium.
+     * Human-readable transport diagnostics for the connection console.
      */
     fun incomingMessages(): Flow<String>
+
+    /**
+     * Raw inbound byte chunks (e.g. UDP datagrams). Single consumer.
+     */
+    fun incomingData(): Flow<ByteArray> = emptyFlow()
 }

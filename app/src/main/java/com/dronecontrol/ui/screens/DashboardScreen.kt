@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dronecontrol.data.ConnectionState
 import com.dronecontrol.data.ConnectionType
+import com.dronecontrol.data.GpsFix
 import com.dronecontrol.ui.components.ModeSelectorDialog
 import com.dronecontrol.ui.components.StatusHeader
 import com.dronecontrol.ui.theme.GcsCyan
@@ -193,7 +194,7 @@ fun DashboardScreen(
                     ) {
                         BasicInfoCell("ALTITUDE (AGL)", Formatters.formatAltitude(telemetry.relativeAltitude), colors.textPrimary)
                         BasicInfoCell("GROUND SPEED", Formatters.formatSpeed(telemetry.groundSpeed), colors.textPrimary)
-                        BasicInfoCell("BATTERY", "${telemetry.batteryPercentage}%", if (telemetry.batteryPercentage > 20) colors.success else colors.error)
+                        BasicInfoCell("BATTERY", Formatters.formatBattery(telemetry.batteryPercentage), if (telemetry.batteryPercentage > 20) colors.success else colors.error)
                         BasicInfoCell("GPS FIX", "${telemetry.satelliteCount} SATS", if (telemetry.satelliteCount >= 8) colors.success else colors.warning)
                     }
 
@@ -204,9 +205,35 @@ fun DashboardScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        PreflightChip("SENSORS: OK", colors.success)
-                        PreflightChip("GPS: 3D LOCK", if (telemetry.satelliteCount >= 8) colors.success else colors.warning)
-                        PreflightChip("BATTERY: HEALTHY", if (telemetry.batteryPercentage > 20) colors.success else colors.error)
+                        // Every chip reflects live data; nothing is assumed healthy.
+                        val linkState = uiState.connectionState
+                        PreflightChip(
+                            when (linkState) {
+                                ConnectionState.CONNECTED -> "LINK: OK"
+                                ConnectionState.ERROR -> "LINK: LOST"
+                                ConnectionState.CONNECTING -> "LINK: WAIT"
+                                else -> "LINK: OFF"
+                            },
+                            when (linkState) {
+                                ConnectionState.CONNECTED -> colors.success
+                                ConnectionState.ERROR -> colors.error
+                                else -> colors.warning
+                            }
+                        )
+                        val gpsGood = telemetry.gpsFix >= GpsFix.FIX_3D && telemetry.satelliteCount >= 8
+                        PreflightChip("GPS: ${telemetry.gpsFix.label}", if (gpsGood) colors.success else colors.warning)
+                        PreflightChip(
+                            when {
+                                telemetry.batteryPercentage < 0 -> "BATT: ${Formatters.formatVoltage(telemetry.batteryVoltage)}"
+                                telemetry.batteryPercentage > 20 -> "BATTERY: OK"
+                                else -> "BATTERY: LOW"
+                            },
+                            when {
+                                telemetry.batteryPercentage < 0 -> colors.warning
+                                telemetry.batteryPercentage > 20 -> colors.success
+                                else -> colors.error
+                            }
+                        )
                     }
                 }
             }
@@ -320,7 +347,7 @@ fun DashboardScreen(
                     Button(
                         onClick = { viewModel.toggleConnect() },
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = if (isConnected) colors.error else colors.success,
+                            containerColor = if (uiState.connectionState != ConnectionState.DISCONNECTED) colors.error else colors.success,
                             contentColor = Color.White
                         ),
                         shape = RoundedCornerShape(8.dp),
@@ -335,7 +362,7 @@ fun DashboardScreen(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = if (isConnected) "DISCONNECT LINK" else "CONNECT LINK",
+                            text = uiState.connectionState.linkButtonLabel,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             fontFamily = FontFamily.Monospace,

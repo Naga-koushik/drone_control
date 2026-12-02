@@ -69,7 +69,7 @@ fun ModeSelectorDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                items(FlightMode.values()) { mode ->
+                items(FlightMode.selectable) { mode ->
                     val isSelected = mode == currentMode
                     Box(
                         modifier = Modifier

@@ -138,7 +138,7 @@ fun StatusHeader(
             }
             StatusPill(
                 label = "BATT",
-                value = "${telemetry.batteryPercentage}% (${Formatters.formatVoltage(telemetry.batteryVoltage)})",
+                value = "${Formatters.formatBattery(telemetry.batteryPercentage)} (${Formatters.formatVoltage(telemetry.batteryVoltage)})",
                 accentColor = battColor,
                 icon = Icons.Default.BatteryChargingFull
             )

@@ -5,8 +5,9 @@ package com.dronecontrol.data
  * or simulated by the MockDroneConnection.
  */
 data class Telemetry(
-    val batteryPercentage: Int = 100,
+    val batteryPercentage: Int = 100,     // -1 = unknown (flight controller has no current sensor)
     val batteryVoltage: Float = 12.6f,
+    val batteryCurrent: Float = -1f,       // Amps, -1 = unknown (no current sensor)
     val altitude: Float = 0.0f,            // Altitude above sea level (m)
     val relativeAltitude: Float = 0.0f,    // Altitude above ground/home (m)
     val latitude: Double = 37.774929,      // Default test coords (San Francisco or user base)
@@ -23,6 +24,9 @@ data class Telemetry(
     val pitch: Float = 0.0f,               // Attitude pitch in degrees (-90 to +90)
     val yaw: Float = 0.0f,                 // Attitude yaw in degrees
     val distanceToHome: Float = 0.0f,      // Distance from armed home point (m)
+    val hasHome: Boolean = false,          // true once a home / takeoff point is known
+    val homeLatitude: Double = 0.0,
+    val homeLongitude: Double = 0.0,
     val timestamp: Long = System.currentTimeMillis()
 ) {
     val isAirborne: Boolean
