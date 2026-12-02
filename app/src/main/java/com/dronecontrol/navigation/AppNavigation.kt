@@ -1,7 +1,7 @@
 package com.dronecontrol.navigation
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -16,11 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -33,6 +29,7 @@ import com.dronecontrol.ui.screens.MapScreen
 import com.dronecontrol.ui.screens.SettingsScreen
 import com.dronecontrol.ui.screens.TelemetryScreen
 import com.dronecontrol.ui.theme.GcsTheme
+import com.dronecontrol.ui.theme.GcsType
 import com.dronecontrol.viewmodel.DroneViewModel
 
 @Composable
@@ -43,7 +40,7 @@ fun AppNavigation(
     val uiState by viewModel.uiState.collectAsState()
     val colors = GcsTheme.colors
 
-    // If dedicated Flight Cockpit is opened, present fullscreen landscape cockpit
+    // The flight cockpit takes over the whole screen (landscape).
     if (uiState.isCockpitOpen) {
         FlightCockpitScreen(
             uiState = uiState,
@@ -56,82 +53,67 @@ fun AppNavigation(
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
+    val showBottomBar = Screen.tabs.any { it.route == currentRoute } || currentRoute == null
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = colors.background,
         bottomBar = {
-            NavigationBar(
-                containerColor = colors.cardBackground,
-                modifier = Modifier.border(width = 1.dp, color = colors.cardBorder)
-            ) {
-                Screen.items.forEach { screen ->
-                    val isSelected = currentRoute == screen.route
-                    NavigationBarItem(
-                        icon = {
-                            Icon(
-                                imageVector = screen.icon,
-                                contentDescription = screen.title,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        },
-                        label = {
-                            Text(
-                                text = screen.title.uppercase(),
-                                fontSize = 10.sp,
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
-                            )
-                        },
-                        selected = isSelected,
-                        onClick = {
-                            if (currentRoute != screen.route) {
-                                navController.navigate(screen.route) {
-                                    popUpTo(navController.graph.findStartDestination().id) {
-                                        saveState = true
+            if (showBottomBar) {
+                NavigationBar(containerColor = colors.surface, tonalElevation = 0.dp) {
+                    Screen.tabs.forEach { screen ->
+                        val isSelected = currentRoute == screen.route
+                        NavigationBarItem(
+                            icon = { Icon(screen.icon, contentDescription = screen.title, modifier = Modifier.size(24.dp)) },
+                            label = { Text(screen.title, style = GcsType.caption) },
+                            selected = isSelected,
+                            onClick = {
+                                if (!isSelected) {
+                                    navController.navigate(screen.route) {
+                                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                        launchSingleTop = true
+                                        restoreState = true
                                     }
-                                    launchSingleTop = true
-                                    restoreState = true
                                 }
-                            }
-                        },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = colors.primary,
-                            selectedTextColor = colors.primary,
-                            unselectedIconColor = colors.textMuted,
-                            unselectedTextColor = colors.textMuted,
-                            indicatorColor = colors.primary.copy(alpha = if (colors.isDark) 0.20f else 0.12f)
+                            },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = colors.accent,
+                                selectedTextColor = colors.textPrimary,
+                                unselectedIconColor = colors.textMuted,
+                                unselectedTextColor = colors.textMuted,
+                                indicatorColor = colors.accentSoft
+                            )
                         )
-                    )
+                    }
                 }
             }
         }
     ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-        ) {
+        Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
             NavHost(
                 navController = navController,
-                startDestination = Screen.Dashboard.route,
+                startDestination = Screen.Home.route,
+                enterTransition = { fadeIn() },
+                exitTransition = { fadeOut() },
                 modifier = Modifier.fillMaxSize()
             ) {
-                composable(Screen.Dashboard.route) {
-                    DashboardScreen(uiState = uiState, viewModel = viewModel)
+                composable(Screen.Home.route) {
+                    DashboardScreen(
+                        uiState = uiState,
+                        viewModel = viewModel,
+                        onOpenConnection = { navController.navigate(Screen.Connection.route) }
+                    )
                 }
                 composable(Screen.Connection.route) {
-                    ConnectionScreen(uiState = uiState, viewModel = viewModel)
+                    ConnectionScreen(
+                        uiState = uiState,
+                        viewModel = viewModel,
+                        onBack = { navController.popBackStack() }
+                    )
                 }
-                composable(Screen.Telemetry.route) {
-                    TelemetryScreen(uiState = uiState)
-                }
-                composable(Screen.Map.route) {
-                    MapScreen(uiState = uiState)
-                }
-                composable(Screen.Settings.route) {
-                    SettingsScreen(uiState = uiState, viewModel = viewModel)
-                }
+                composable(Screen.Telemetry.route) { TelemetryScreen(uiState = uiState) }
+                composable(Screen.Map.route) { MapScreen(uiState = uiState) }
+                composable(Screen.Settings.route) { SettingsScreen(uiState = uiState, viewModel = viewModel) }
             }
         }
     }

@@ -2,35 +2,23 @@ package com.dronecontrol.ui.screens
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.CenterFocusStrong
 import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -38,21 +26,38 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.dronecontrol.ui.components.CircleIconButton
+import com.dronecontrol.ui.components.GcsShapes
+import com.dronecontrol.ui.components.ScreenHeader
 import com.dronecontrol.ui.components.SimulationBadge
+import com.dronecontrol.ui.components.StatusPill
 import com.dronecontrol.ui.theme.GcsTheme
+import com.dronecontrol.ui.theme.GcsType
 import com.dronecontrol.utils.Formatters
 import com.dronecontrol.viewmodel.DroneUiState
+import kotlin.math.cos
+import kotlin.math.sin
 
 data class TrailPoint(val lat: Double, val lon: Double)
 
+/** View radius options in metres (distance from the centre to the outer ring). */
+private val ZOOM_RADII_M = listOf(25, 50, 100, 200, 500, 1000, 2000)
+
+/**
+ * Top-down position view centred on home: drone arrow, heading, flight trail and
+ * distance rings in real metres.
+ */
 @Composable
 fun MapScreen(
     uiState: DroneUiState,
@@ -60,265 +65,156 @@ fun MapScreen(
 ) {
     val telemetry = uiState.telemetry
     val colors = GcsTheme.colors
-    // Home = takeoff point reported by the drone; until known, centre the map on the drone.
+    val measurer = rememberTextMeasurer()
+
+    // Home = takeoff point reported by the drone; until known, centre on the drone.
     val homeLat = if (telemetry.hasHome) telemetry.homeLatitude else telemetry.latitude
     val homeLon = if (telemetry.hasHome) telemetry.homeLongitude else telemetry.longitude
+    val hasPosition = telemetry.latitude != 0.0 || telemetry.longitude != 0.0 // 0,0 = no GPS position yet
 
-    var zoomLevel by remember { mutableFloatStateOf(1.0f) }
-    val breadcrumbTrail = remember { mutableStateListOf<TrailPoint>() }
+    var zoomIndex by remember { mutableIntStateOf(2) } // 100 m
+    val trail = remember { mutableStateListOf<TrailPoint>() }
 
-    // Record trail positions periodically
     LaunchedEffect(telemetry.latitude, telemetry.longitude) {
-        val hasPosition = telemetry.latitude != 0.0 || telemetry.longitude != 0.0 // 0,0 = no GPS position yet
         if (hasPosition && telemetry.isArmed && telemetry.relativeAltitude > 0.5f) {
-            breadcrumbTrail.add(TrailPoint(telemetry.latitude, telemetry.longitude))
-            if (breadcrumbTrail.size > 200) {
-                breadcrumbTrail.removeAt(0)
-            }
+            trail.add(TrailPoint(telemetry.latitude, telemetry.longitude))
+            if (trail.size > 300) trail.removeAt(0)
         }
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(colors.background)
-    ) {
-        // 1. Tactical Radar / Map Canvas
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val center = Offset(size.width / 2f, size.height / 2f)
+    Column(modifier = modifier.fillMaxSize().background(colors.background)) {
+        ScreenHeader(
+            title = "Map",
+            subtitle = if (telemetry.hasHome) "Centred on home" else "Centred on drone",
+            trailing = { if (uiState.isSimulation) SimulationBadge() }
+        )
 
-            // Draw radar range rings (e.g. 50m, 100m, 200m)
-            val ringRadii = listOf(80f * zoomLevel, 160f * zoomLevel, 260f * zoomLevel, 380f * zoomLevel)
-            ringRadii.forEach { radius ->
-                drawCircle(
-                    color = colors.cardBorder.copy(alpha = 0.6f),
-                    radius = radius,
-                    center = center,
-                    style = Stroke(width = 1.dp.toPx())
-                )
-            }
-
-            // Radar cardinal cross lines
-            drawLine(
-                color = colors.cardBorder.copy(alpha = 0.4f),
-                start = Offset(center.x, 0f),
-                end = Offset(center.x, size.height),
-                strokeWidth = 1.dp.toPx()
-            )
-            drawLine(
-                color = colors.cardBorder.copy(alpha = 0.4f),
-                start = Offset(0f, center.y),
-                end = Offset(size.width, center.y),
-                strokeWidth = 1.dp.toPx()
-            )
-
-            // Convert Lat/Lon offsets into screen pixels relative to Home
-            val scale = 2.5f * zoomLevel
-            val metersPerDegLat = 111132.95
-            val metersPerDegLon = 111132.95 * Math.cos(homeLat * Math.PI / 180.0)
-
-            // Draw Home Marker (Takeoff location)
-            drawCircle(
-                color = colors.secondary,
-                radius = 7.dp.toPx(),
-                center = center
-            )
-            drawCircle(
-                color = Color.White,
-                radius = 2.dp.toPx(),
-                center = center
-            )
-
-            // Draw Breadcrumb trail
-            if (breadcrumbTrail.size > 1) {
-                val trailPath = Path()
-                breadcrumbTrail.forEachIndexed { i, pt ->
-                    val dMetersLat = (pt.lat - homeLat) * metersPerDegLat
-                    val dMetersLon = (pt.lon - homeLon) * metersPerDegLon
-                    val ptX = (center.x + (dMetersLon * scale)).toFloat()
-                    val ptY = (center.y - (dMetersLat * scale)).toFloat()
-
-                    if (i == 0) trailPath.moveTo(ptX, ptY) else trailPath.lineTo(ptX, ptY)
-                }
-                drawPath(
-                    path = trailPath,
-                    color = colors.primary.copy(alpha = 0.6f),
-                    style = Stroke(width = 2.dp.toPx())
-                )
-            }
-
-            // Compute current drone position on canvas
-            val droneDistLat = (telemetry.latitude - homeLat) * metersPerDegLat
-            val droneDistLon = (telemetry.longitude - homeLon) * metersPerDegLon
-            val droneX = (center.x + (droneDistLon * scale)).toFloat()
-            val droneY = (center.y - (droneDistLat * scale)).toFloat()
-            val dronePos = Offset(droneX, droneY)
-
-            // Heading dashed projection line
-            val headingRad = Math.toRadians(telemetry.heading.toDouble())
-            val projLen = 35.dp.toPx()
-            val projEnd = Offset(
-                (droneX + projLen * Math.sin(headingRad)).toFloat(),
-                (droneY - projLen * Math.cos(headingRad)).toFloat()
-            )
-            drawLine(
-                color = colors.primary,
-                start = dronePos,
-                end = projEnd,
-                strokeWidth = 2.dp.toPx()
-            )
-
-            // Draw Drone Icon (triangle rotated with heading)
-            rotate(degrees = telemetry.heading, pivot = dronePos) {
-                val triPath = Path().apply {
-                    moveTo(droneX, droneY - 14.dp.toPx())
-                    lineTo(droneX + 10.dp.toPx(), droneY + 12.dp.toPx())
-                    lineTo(droneX, droneY + 7.dp.toPx())
-                    lineTo(droneX - 10.dp.toPx(), droneY + 12.dp.toPx())
-                    close()
-                }
-                drawPath(
-                    path = triPath,
-                    color = if (telemetry.isArmed) colors.error else colors.success
-                )
-                drawPath(
-                    path = triPath,
-                    color = Color.White,
-                    style = Stroke(width = 1.5.dp.toPx())
-                )
-            }
-        }
-
-        // 2. Top Status Overlay Bar
-        Row(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+                .weight(1f)
+                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
+                .clip(GcsShapes.panel)
+                .background(colors.surface)
         ) {
-            Card(
-                shape = RoundedCornerShape(8.dp),
-                colors = CardDefaults.cardColors(containerColor = colors.cardBackground.copy(alpha = 0.92f)),
-                modifier = Modifier.border(1.dp, colors.cardBorder, RoundedCornerShape(8.dp))
-            ) {
-                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                    Text(
-                        text = "TACTICAL RADAR",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace,
-                        color = colors.primary
-                    )
-                    Text(
-                        text = "LAT: ${Formatters.formatCoordinate(telemetry.latitude)}",
-                        fontSize = 10.sp,
-                        fontFamily = FontFamily.Monospace,
-                        color = colors.textSecondary
-                    )
-                    Text(
-                        text = "LON: ${Formatters.formatCoordinate(telemetry.longitude)}",
-                        fontSize = 10.sp,
-                        fontFamily = FontFamily.Monospace,
-                        color = colors.textSecondary
-                    )
-                    Text(
-                        text = "ALT: ${Formatters.formatAltitude(telemetry.relativeAltitude)} | HDG: ${telemetry.heading.toInt()}°",
-                        fontSize = 10.sp,
-                        fontFamily = FontFamily.Monospace,
-                        color = colors.textPrimary
-                    )
+            val radiusM = ZOOM_RADII_M[zoomIndex]
+            val ringLabelStyle = TextStyle(fontSize = 11.sp, color = colors.textMuted)
+
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val c = Offset(size.width / 2f, size.height / 2f)
+                val outer = size.minDimension / 2f - 28.dp.toPx()
+                val pxPerM = outer / radiusM
+
+                // Distance rings with labels
+                listOf(0.5f, 1f).forEach { f ->
+                    val r = outer * f
+                    drawCircle(colors.divider, r, c, style = Stroke(1.dp.toPx()))
+                    // Label sits on the ring's upper-right diagonal, clear of the N marker and axes
+                    val label = measurer.measure(Formatters.formatDistance(radiusM * f), ringLabelStyle)
+                    val diag = r * 0.7071f
+                    drawText(label, topLeft = Offset(c.x + diag + 4.dp.toPx(), c.y - diag - label.size.height))
+                }
+                val dash = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 6.dp.toPx()))
+                drawLine(colors.divider, Offset(c.x, c.y - outer), Offset(c.x, c.y + outer), 1.dp.toPx(), pathEffect = dash)
+                drawLine(colors.divider, Offset(c.x - outer, c.y), Offset(c.x + outer, c.y), 1.dp.toPx(), pathEffect = dash)
+                val north = measurer.measure("N", TextStyle(fontSize = 12.sp, color = colors.textSecondary))
+                drawText(north, topLeft = Offset(c.x - north.size.width / 2f, c.y - outer - north.size.height - 4.dp.toPx()))
+
+                if (!hasPosition) return@Canvas
+
+                val mPerDegLat = 111_132.95
+                val mPerDegLon = 111_132.95 * cos(Math.toRadians(homeLat))
+                fun toScreen(lat: Double, lon: Double) = Offset(
+                    (c.x + (lon - homeLon) * mPerDegLon * pxPerM).toFloat(),
+                    (c.y - (lat - homeLat) * mPerDegLat * pxPerM).toFloat()
+                )
+
+                // Trail
+                if (trail.size > 1) {
+                    val path = Path()
+                    trail.forEachIndexed { i, p ->
+                        val s = toScreen(p.lat, p.lon)
+                        if (i == 0) path.moveTo(s.x, s.y) else path.lineTo(s.x, s.y)
+                    }
+                    drawPath(path, colors.accent.copy(alpha = 0.55f), style = Stroke(3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                }
+
+                // Home marker
+                if (telemetry.hasHome) {
+                    drawCircle(colors.accent.copy(alpha = 0.18f), 14.dp.toPx(), c)
+                    drawCircle(colors.accent, 6.dp.toPx(), c)
+                    drawCircle(colors.surface, 2.5.dp.toPx(), c)
+                }
+
+                // Drone: heading arrow (edge clamp keeps it visible when out of range)
+                var d = toScreen(telemetry.latitude, telemetry.longitude)
+                val maxR = size.minDimension / 2f - 12.dp.toPx()
+                val v = d - c
+                val dist = v.getDistance()
+                if (dist > maxR) d = c + v * (maxR / dist)
+                val hdg = Math.toRadians(telemetry.heading.toDouble())
+                drawLine(
+                    colors.accent.copy(alpha = 0.6f),
+                    d,
+                    Offset((d.x + 32.dp.toPx() * sin(hdg)).toFloat(), (d.y - 32.dp.toPx() * cos(hdg)).toFloat()),
+                    2.dp.toPx(),
+                    cap = StrokeCap.Round
+                )
+                rotate(telemetry.heading, pivot = d) {
+                    val arrow = Path().apply {
+                        moveTo(d.x, d.y - 13.dp.toPx())
+                        lineTo(d.x + 9.dp.toPx(), d.y + 10.dp.toPx())
+                        lineTo(d.x, d.y + 5.dp.toPx())
+                        lineTo(d.x - 9.dp.toPx(), d.y + 10.dp.toPx())
+                        close()
+                    }
+                    drawPath(arrow, colors.textPrimary)
+                    drawPath(arrow, colors.accent, style = Stroke(2.dp.toPx(), join = StrokeJoin.Round))
                 }
             }
 
-            if (uiState.isSimulation) {
-                SimulationBadge()
+            if (!hasPosition) {
+                Text(
+                    "Waiting for a GPS position",
+                    style = GcsType.body,
+                    color = colors.textMuted,
+                    modifier = Modifier.align(Alignment.Center).padding(top = 80.dp)
+                )
             }
-        }
 
-        // 3. Floating Map Controls (Zoom in/out, Clear trail, Center)
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            MapControlFab(
-                icon = Icons.Default.Add,
-                onClick = { zoomLevel = (zoomLevel * 1.25f).coerceAtMost(3.0f) }
-            )
-            MapControlFab(
-                icon = Icons.Default.Remove,
-                onClick = { zoomLevel = (zoomLevel * 0.8f).coerceAtLeast(0.4f) }
-            )
-            MapControlFab(
-                icon = Icons.Default.Clear,
-                onClick = { breadcrumbTrail.clear() }
-            )
-            MapControlFab(
-                icon = Icons.Default.MyLocation,
-                onClick = { zoomLevel = 1.0f }
-            )
-        }
-
-        // 4. Bottom Legend Card
-        Card(
-            shape = RoundedCornerShape(8.dp),
-            colors = CardDefaults.cardColors(containerColor = colors.cardBackground.copy(alpha = 0.92f)),
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(16.dp)
-                .border(1.dp, colors.cardBorder, RoundedCornerShape(8.dp))
-        ) {
+            // Readouts
             Row(
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.align(Alignment.TopStart).padding(14.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(8.dp)
-                        .clip(CircleShape)
-                        .background(colors.secondary)
+                StatusPill(
+                    if (telemetry.hasHome) "${Formatters.formatDistance(telemetry.distanceToHome)} from home" else "Home not set",
+                    colors.accent,
+                    showDot = false
                 )
-                Text("HOME", fontSize = 10.sp, fontFamily = FontFamily.Monospace, color = colors.textMuted)
+                if (telemetry.isArmed) StatusPill("Armed", colors.danger)
+            }
+            Row(
+                modifier = Modifier.align(Alignment.BottomStart).padding(14.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                StatusPill("${Formatters.formatHeading(telemetry.heading)} ${Formatters.getCardinalDirection(telemetry.heading)}", colors.textSecondary, showDot = false)
+                StatusPill(Formatters.formatAltitude(telemetry.relativeAltitude), colors.textSecondary, showDot = false)
+            }
 
-                Box(
-                    modifier = Modifier
-                        .size(8.dp)
-                        .clip(CircleShape)
-                        .background(if (telemetry.isArmed) colors.error else colors.success)
-                )
-                Text(
-                    if (telemetry.isArmed) "UAV ARMED" else "UAV SAFE",
-                    fontSize = 10.sp,
-                    fontFamily = FontFamily.Monospace,
-                    color = colors.textMuted
-                )
+            // Controls
+            Column(
+                modifier = Modifier.align(Alignment.BottomEnd).padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                CircleIconButton(Icons.Default.Add, "Zoom in", { zoomIndex = (zoomIndex - 1).coerceAtLeast(0) })
+                CircleIconButton(Icons.Default.Remove, "Zoom out", { zoomIndex = (zoomIndex + 1).coerceAtMost(ZOOM_RADII_M.lastIndex) })
+                CircleIconButton(Icons.Default.CenterFocusStrong, "Fit drone", {
+                    val needed = telemetry.distanceToHome * 1.25f
+                    zoomIndex = ZOOM_RADII_M.indexOfFirst { it >= needed }.let { if (it < 0) ZOOM_RADII_M.lastIndex else it }
+                })
+                CircleIconButton(Icons.Outlined.DeleteSweep, "Clear trail", { trail.clear() })
             }
         }
-    }
-}
-
-@Composable
-fun MapControlFab(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    onClick: () -> Unit
-) {
-    val colors = GcsTheme.colors
-    IconButton(
-        onClick = onClick,
-        modifier = Modifier
-            .size(42.dp)
-            .clip(CircleShape)
-            .background(colors.cardBackground.copy(alpha = 0.92f))
-            .border(1.dp, colors.cardBorder, CircleShape)
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = colors.primary,
-            modifier = Modifier.size(20.dp)
-        )
     }
 }

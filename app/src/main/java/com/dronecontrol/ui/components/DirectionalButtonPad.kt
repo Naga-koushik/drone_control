@@ -1,7 +1,11 @@
 package com.dronecontrol.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -10,8 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PanTool
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,169 +25,103 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.dronecontrol.ui.theme.GcsTheme
+import com.dronecontrol.ui.theme.GcsType
 
 /**
- * Modern borderless tactile D-Pad controller for simple, stable drone operations.
- * - Clean borderless buttons (no weird borders).
- * - Icons only inside buttons (no text clutter).
- * - Press-and-hold activation with automatic hover braking upon finger release.
+ * Press-and-hold direction pad. Each arm reports pressed / released; the centre button is a
+ * single tap (hover / brake).
  */
 @Composable
 fun DirectionalButtonPad(
     title: String,
-    accentColor: Color,
     upIcon: ImageVector,
     downIcon: ImageVector,
     leftIcon: ImageVector,
     rightIcon: ImageVector,
-    padSize: Dp = 160.dp,
-    buttonSize: Dp = 48.dp,
-    centerLabel: String = "BRAKE",
     onUpPressed: (Boolean) -> Unit,
     onDownPressed: (Boolean) -> Unit,
     onLeftPressed: (Boolean) -> Unit,
     onRightPressed: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    padSize: Dp = 200.dp,
+    centerIcon: ImageVector? = null,
+    centerLabel: String = "Hold",
     onCenterClick: () -> Unit = {},
-    modifier: Modifier = Modifier
+    accentColor: Color = GcsTheme.colors.accent
 ) {
     val colors = GcsTheme.colors
+    val buttonSize = padSize * 0.30f
+    val inset = padSize * 0.035f
 
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = modifier
-    ) {
-        if (title.isNotEmpty()) {
-            Text(
-                text = title,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                fontFamily = FontFamily.Monospace,
-                color = colors.textMuted
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-        }
-
-        // D-Pad Cross Layout with subtle circular backdrop (no hard borders)
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = modifier) {
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .size(padSize)
                 .clip(CircleShape)
-                .background(
-                    if (colors.isDark) Color(0xFF141B2D) else Color(0xFFE2E8F0).copy(alpha = 0.7f)
-                )
+                .background(colors.surface)
         ) {
-            // TOP BUTTON (UP / FORWARD / CLIMB)
-            BorderlessPadButton(
-                icon = upIcon,
-                color = accentColor,
-                buttonSize = buttonSize,
-                onStateChanged = onUpPressed,
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = 4.dp)
-            )
+            PadButton(upIcon, accentColor, buttonSize, onUpPressed, Modifier.align(Alignment.TopCenter).padding(top = inset))
+            PadButton(downIcon, accentColor, buttonSize, onDownPressed, Modifier.align(Alignment.BottomCenter).padding(bottom = inset))
+            PadButton(leftIcon, accentColor, buttonSize, onLeftPressed, Modifier.align(Alignment.CenterStart).padding(start = inset))
+            PadButton(rightIcon, accentColor, buttonSize, onRightPressed, Modifier.align(Alignment.CenterEnd).padding(end = inset))
 
-            // BOTTOM BUTTON (DOWN / BACKWARD / DESCEND)
-            BorderlessPadButton(
-                icon = downIcon,
-                color = accentColor,
-                buttonSize = buttonSize,
-                onStateChanged = onDownPressed,
+            // Centre: tap to hover in place
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 4.dp)
-            )
-
-            // LEFT BUTTON (LEFT / YAW CCW / ROLL LEFT)
-            BorderlessPadButton(
-                icon = leftIcon,
-                color = accentColor,
-                buttonSize = buttonSize,
-                onStateChanged = onLeftPressed,
-                modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .padding(start = 4.dp)
-            )
-
-            // RIGHT BUTTON (RIGHT / YAW CW / ROLL RIGHT)
-            BorderlessPadButton(
-                icon = rightIcon,
-                color = accentColor,
-                buttonSize = buttonSize,
-                onStateChanged = onRightPressed,
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .padding(end = 4.dp)
-            )
-
-            // CENTER BUTTON (HOVER / BRAKE / LOCK)
-            val centerSize = (buttonSize.value * 0.95f).dp
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(centerSize)
+                    .size(buttonSize * 0.95f)
                     .clip(CircleShape)
-                    .background(
-                        if (colors.isDark) Color(0xFF1E293B) else Color(0xFFCBD5E1)
-                    )
-                    .pointerInput(Unit) {
-                        detectTapGestures(onTap = { onCenterClick() })
-                    }
+                    .background(colors.surfaceRaised)
+                    .clickable(onClick = onCenterClick)
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(
-                        imageVector = Icons.Default.PanTool,
-                        contentDescription = centerLabel,
-                        tint = accentColor,
-                        modifier = Modifier.size((buttonSize.value * 0.38f).dp)
-                    )
-                    Text(
-                        text = centerLabel,
-                        fontSize = if (buttonSize > 55.dp) 9.sp else 7.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace,
-                        color = colors.textPrimary
-                    )
+                if (centerIcon != null) {
+                    Icon(centerIcon, contentDescription = centerLabel, tint = colors.textPrimary, modifier = Modifier.size(buttonSize * 0.30f))
                 }
+                Text(centerLabel, style = GcsType.caption, color = colors.textSecondary, maxLines = 1)
             }
+        }
+        if (title.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            Text(title, style = GcsType.label, color = colors.textMuted)
         }
     }
 }
 
 /**
- * Clean, borderless touch button with smooth rounded feedback.
+ * One arm of the pad. Always reports release, even when the gesture is cancelled or the
+ * button leaves composition while held: a stuck input would keep the drone moving.
  */
 @Composable
-fun BorderlessPadButton(
+private fun PadButton(
     icon: ImageVector,
-    color: Color,
-    buttonSize: Dp = 48.dp,
+    accent: Color,
+    buttonSize: Dp,
     onStateChanged: (isPressed: Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colors = GcsTheme.colors
     var isPressed by remember { mutableStateOf(false) }
     val currentOnStateChanged by rememberUpdatedState(onStateChanged)
-
-    val defaultBg = if (colors.isDark) Color(0xFF1E2738) else Color(0xFFF1F5F9)
-    val activeBg = color.copy(alpha = if (colors.isDark) 0.40f else 0.25f)
+    val bg by animateColorAsState(if (isPressed) accent else colors.surfaceRaised, label = "padBg")
+    val fg by animateColorAsState(if (isPressed) colors.onAccent else colors.textPrimary, label = "padFg")
+    val scale by animateFloatAsState(if (isPressed) 0.94f else 1f, label = "padScale")
 
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .size(buttonSize)
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (isPressed) activeBg else defaultBg)
+            .scale(scale)
+            .clip(RoundedCornerShape(buttonSize * 0.32f))
+            .background(bg)
             .pointerInput(Unit) {
                 detectTapGestures(
                     onPress = {
@@ -194,8 +130,6 @@ fun BorderlessPadButton(
                         try {
                             tryAwaitRelease()
                         } finally {
-                            // Always release, even if the gesture is cancelled or the button
-                            // leaves the screen while held: a stuck input would keep the drone moving.
                             isPressed = false
                             currentOnStateChanged(false)
                         }
@@ -203,11 +137,6 @@ fun BorderlessPadButton(
                 )
             }
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = if (isPressed) color else (if (colors.isDark) colors.textPrimary else colors.textSecondary),
-            modifier = Modifier.size((buttonSize.value * 0.52f).dp)
-        )
+        Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(buttonSize * 0.48f))
     }
 }

@@ -1,50 +1,35 @@
 package com.dronecontrol.ui.screens
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.DeveloperBoard
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.LightMode
-import androidx.compose.material.icons.filled.Memory
-import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.Security
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.dronecontrol.ui.components.SimulationBadge
+import com.dronecontrol.ui.components.InfoRow
+import com.dronecontrol.ui.components.Panel
+import com.dronecontrol.ui.components.RowDivider
+import com.dronecontrol.ui.components.ScreenHeader
+import com.dronecontrol.ui.components.SectionLabel
 import com.dronecontrol.ui.theme.GcsTheme
+import com.dronecontrol.ui.theme.GcsType
 import com.dronecontrol.viewmodel.DroneUiState
 import com.dronecontrol.viewmodel.DroneViewModel
 
@@ -61,295 +46,83 @@ fun SettingsScreen(
             .fillMaxSize()
             .background(colors.background)
             .verticalScroll(rememberScrollState())
-            .padding(16.dp)
     ) {
-        // Screen Header
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column {
-                Text(
-                    text = "GCS CONFIGURATION",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Monospace,
-                    letterSpacing = 1.sp,
-                    color = colors.textPrimary
-                )
-                Text(
-                    text = "Appearance, control parameters & hardware bridge",
-                    fontSize = 12.sp,
-                    color = colors.textMuted
-                )
-            }
-            if (uiState.isSimulation) {
-                SimulationBadge()
-            }
-        }
+        ScreenHeader(title = "Settings")
 
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // 1. APPEARANCE & THEME (DARK / LIGHT MODE)
-        Card(
-            shape = RoundedCornerShape(10.dp),
-            colors = CardDefaults.cardColors(containerColor = colors.cardBackground),
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(1.dp, colors.cardBorder, RoundedCornerShape(10.dp))
-        ) {
-            Column(modifier = Modifier.padding(14.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.Palette,
-                        contentDescription = null,
-                        tint = colors.primary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "THEME & APPEARANCE",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace,
-                        color = colors.primary
-                    )
-                }
-                Spacer(modifier = Modifier.height(12.dp))
-
+        Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+            SectionLabel("Appearance")
+            Panel(padding = 16.dp) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = if (uiState.isDarkMode) Icons.Default.DarkMode else Icons.Default.LightMode,
-                            contentDescription = null,
-                            tint = colors.textPrimary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Column {
-                            Text(
-                                text = if (uiState.isDarkMode) "Dark Cockpit Mode" else "Light Daylight Mode",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = colors.textPrimary
-                            )
-                            Text(
-                                text = if (uiState.isDarkMode) "Titanium dark HUD aesthetic" else "Clean aerospace daytime readability",
-                                fontSize = 11.sp,
-                                color = colors.textMuted
-                            )
-                        }
+                    Icon(Icons.Outlined.DarkMode, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Dark theme", style = GcsType.body, color = colors.textPrimary)
+                        Text("Easier on the eyes; use light in bright sun", style = GcsType.caption, color = colors.textMuted)
                     }
-
                     Switch(
                         checked = uiState.isDarkMode,
                         onCheckedChange = { viewModel.setDarkMode(it) },
                         colors = SwitchDefaults.colors(
-                            checkedThumbColor = colors.primary,
-                            checkedTrackColor = colors.primary.copy(alpha = 0.35f),
+                            checkedThumbColor = colors.onAccent,
+                            checkedTrackColor = colors.accent,
                             uncheckedThumbColor = colors.textMuted,
-                            uncheckedTrackColor = colors.cardBorder
+                            uncheckedTrackColor = colors.surfaceRaised,
+                            uncheckedBorderColor = colors.surfaceRaised
                         )
                     )
                 }
             }
-        }
 
-        Spacer(modifier = Modifier.height(14.dp))
-
-        // 2. Architecture & ESP32 Pipeline Card
-        Card(
-            shape = RoundedCornerShape(10.dp),
-            colors = CardDefaults.cardColors(containerColor = colors.cardBackground),
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(1.dp, colors.cardBorder, RoundedCornerShape(10.dp))
-        ) {
-            Column(modifier = Modifier.padding(14.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.DeveloperBoard,
-                        contentDescription = null,
-                        tint = colors.primary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "COMMUNICATION ARCHITECTURE",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace,
-                        color = colors.primary
-                    )
-                }
-                Spacer(modifier = Modifier.height(10.dp))
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(if (colors.isDark) Color(0xFF0C1424) else Color(0xFFF1F5F9))
-                        .border(1.dp, colors.cardBorder, RoundedCornerShape(6.dp))
-                        .padding(10.dp)
-                ) {
-                    Text(
-                        text = "UI (Compose)\n  ↓\nViewModel (StateFlow)\n  ↓\nDroneRepository\n  ↓\nDroneConnection (MockDroneConnection / ESP32 Bridge)\n  ↓\nTransport (Mock / Wi-Fi UDP / Bluetooth SPP)",
-                        fontSize = 11.sp,
-                        fontFamily = FontFamily.Monospace,
-                        color = colors.success,
-                        lineHeight = 16.sp
-                    )
-                }
-                Spacer(modifier = Modifier.height(8.dp))
+            Spacer(Modifier.height(24.dp))
+            SectionLabel("Safety built into the app")
+            Panel(padding = 16.dp) {
+                InfoRow("Arming in Stabilize / Acro", "Blocked")
+                RowDivider()
+                InfoRow("Stick commands sent in", "Alt hold, Hold, Pos hold")
+                RowDivider()
+                InfoRow("Releasing a button", "Hover in place")
+                RowDivider()
+                InfoRow("Link lost warning", "After 3 s")
+                RowDivider()
+                InfoRow("Disconnect while armed", "Blocked")
+                RowDivider()
+                InfoRow("Takeoff height", "2 – 50 m")
+                Spacer(Modifier.height(8.dp))
                 Text(
-                    text = "Decoupled hardware layer: Physical ESP32 sockets and MAVLink serializers can be plugged in without changing Compose components.",
-                    fontSize = 11.sp,
-                    color = colors.textSecondary,
-                    lineHeight = 15.sp
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(14.dp))
-
-        // 3. Safety & Failsafe Limits Card
-        Card(
-            shape = RoundedCornerShape(10.dp),
-            colors = CardDefaults.cardColors(containerColor = colors.cardBackground),
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(1.dp, colors.cardBorder, RoundedCornerShape(10.dp))
-        ) {
-            Column(modifier = Modifier.padding(14.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.Security,
-                        contentDescription = null,
-                        tint = colors.warning,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "SAFETY LIMITS & FAILSAFE",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace,
-                        color = colors.warning
-                    )
-                }
-                Spacer(modifier = Modifier.height(10.dp))
-                // Only list what the app really enforces. Real failsafes live on the flight controller.
-                SettingsRow("Takeoff Altitude Range", "2 - 50 m")
-                SettingsRow("Link Lost Warning", "No telemetry for 3 s")
-                SettingsRow("Stick Commands Sent In", "ALT HOLD / HOLD / POS HOLD")
-                SettingsRow("Arming In STABILIZE / ACRO", "Blocked by app")
-                SettingsRow("Disconnect While Armed", "Blocked by app")
-                SettingsRow("Low Battery Indicator", "Below 20% (display only)")
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = "Battery, GPS and link-loss failsafes (RTL / LAND) are set on the flight controller: " +
+                    "Battery, GPS and link-loss failsafes (return home / land) are set on the flight controller: " +
                         "FS_GCS_ENABLE, BATT_FS_LOW_ACT, BATT_LOW_VOLT. See esp32_bridge/README.md.",
-                    fontSize = 11.sp,
-                    color = colors.textMuted,
-                    lineHeight = 15.sp
+                    style = GcsType.caption,
+                    color = colors.textMuted
                 )
             }
-        }
 
-        Spacer(modifier = Modifier.height(14.dp))
-
-        // 4. Control Preferences Card
-        Card(
-            shape = RoundedCornerShape(10.dp),
-            colors = CardDefaults.cardColors(containerColor = colors.cardBackground),
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(1.dp, colors.cardBorder, RoundedCornerShape(10.dp))
-        ) {
-            Column(modifier = Modifier.padding(14.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.Memory,
-                        contentDescription = null,
-                        tint = colors.secondary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "CONTROL CONFIGURATION",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace,
-                        color = colors.secondary
-                    )
-                }
-                Spacer(modifier = Modifier.height(10.dp))
-
-                SettingsRow("Release Button", "Sticks centre = hover (always on)")
-                SettingsRow("Climb / Descend Rate", "Gentle (35% / 30% stick)")
-                SettingsRow("Move / Turn", "40% / 50% stick")
-                SettingsRow("Units", "Metric (m, m/s)")
+            Spacer(Modifier.height(24.dp))
+            SectionLabel("Direction pad")
+            Panel(padding = 16.dp) {
+                InfoRow("Climb / descend", "35% / 30% stick")
+                RowDivider()
+                InfoRow("Move", "40% stick")
+                RowDivider()
+                InfoRow("Turn", "50% stick")
+                RowDivider()
+                InfoRow("Units", "Metric")
             }
-        }
 
-        Spacer(modifier = Modifier.height(14.dp))
-
-        // 5. About Card
-        Card(
-            shape = RoundedCornerShape(10.dp),
-            colors = CardDefaults.cardColors(containerColor = colors.cardBackground),
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(1.dp, colors.cardBorder, RoundedCornerShape(10.dp))
-        ) {
-            Column(modifier = Modifier.padding(14.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.Info,
-                        contentDescription = null,
-                        tint = colors.textMuted,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "APPLICATION INFORMATION",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace,
-                        color = colors.textMuted
-                    )
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-                SettingsRow("Application", "DroneControl GCS")
-                SettingsRow("Target Bridge", "ESP32 MAVLink Transceiver")
-                SettingsRow("Version", "1.0.0 (Build 1)")
-                SettingsRow("Architecture", "MVVM + Coroutines StateFlow")
+            Spacer(Modifier.height(24.dp))
+            SectionLabel("About")
+            Panel(padding = 16.dp) {
+                InfoRow("App", "DroneControl")
+                RowDivider()
+                InfoRow("Version", "1.0.0")
+                RowDivider()
+                InfoRow("Flight controller", "ArduPilot (ArduCopter)")
+                RowDivider()
+                InfoRow("Bridge", "ESP32 · Wi-Fi or Bluetooth")
             }
+            Spacer(Modifier.height(28.dp))
         }
-    }
-}
-
-@Composable
-fun SettingsRow(label: String, value: String) {
-    val colors = GcsTheme.colors
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(text = label, fontSize = 12.sp, color = colors.textSecondary)
-        Text(
-            text = value,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
-            fontFamily = FontFamily.Monospace,
-            color = colors.textPrimary
-        )
     }
 }
